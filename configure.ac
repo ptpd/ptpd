@@ -546,6 +546,8 @@ case "$try_snmp" in
 	SNMP_CFLAGS=
 	for i in $foo; do
 	    case "$i" in
+	     -Werror*)
+		;;
 	     -D*|-F*|-U*|-I*)
 		SNMP_CPPFLAGS="$SNMP_CPPFLAGS $i"
 		;;
