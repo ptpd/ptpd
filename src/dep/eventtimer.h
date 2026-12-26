@@ -51,9 +51,11 @@ struct EventTimer {
 	Boolean (*isRunning) (EventTimer* timer);	
 
 	/* implementation data */
-#ifdef PTPD_PTIMERS
+#ifdef HAVE_KQUEUE
+  int timerId;
+#elif defined PTPD_PTIMERS
 	timer_t timerId;
-#else
+#else /* HAVE_KQUEUE */
 	int32_t itimerInterval;
 	int32_t itimerLeft;
 #endif /* PTPD_PTIMERS */
