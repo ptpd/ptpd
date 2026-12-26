@@ -1189,6 +1189,19 @@ netInit(NetPath * netPath, RunTimeOpts * rtOpts, PtpClock * ptpClock)
 			DBG("failed to set socket reuse\n");
 		}
 
+		/*
+		 * SO_REUSEPORT lets multiple ptpd instances run on one machine
+		 * (e.g. on different interfaces, or master + slave for testing):
+		 * FreeBSD requires it even with SO_REUSEADDR set, and multicast
+		 * datagrams are delivered to every socket in the group.
+		 */
+		if (setsockopt(netPath->eventSock, SOL_SOCKET, SO_REUSEPORT,
+			       &temp, sizeof(int)) < 0
+		    || setsockopt(netPath->generalSock, SOL_SOCKET, SO_REUSEPORT,
+				  &temp, sizeof(int)) < 0) {
+			DBG("failed to set socket port reuse\n");
+		}
+
 		/* disable UDP checksum validation (Linux) */
 #ifdef SO_NO_CHECK
 		if(rtOpts->disableUdpChecksums) {
