@@ -752,9 +752,56 @@ failure:
 		DBG("getTxTimestamp: failed to revert to SO_TIMESTAMPNS");
 	}
 
+	/*
+	 * Turning SO_TIMESTAMPING off does not cancel a timestamp for a packet
+	 * already in flight. If such a timestamp arrives after this point it is
+	 * stranded on the error queue, which makes select() report the event
+	 * socket as readable forever while recvmsg() finds no datagram. Drain
+	 * anything queued now; handle() drains anything that arrives later.
+	 */
+	netDrainErrQueue(netPath);
+
 	return FALSE;
 }
 #endif /* SO_TIMESTAMPING */
+
+/**
+ * Discard stale transmit timestamps from the event socket error queue
+ *
+ * @param netPath
+ *
+ * @return number of drained timestamp messages
+ */
+int
+netDrainErrQueue(NetPath * netPath)
+{
+	int n = 0;
+#if defined(SO_TIMESTAMPING) && defined(MSG_ERRQUEUE)
+	char buf[PACKET_SIZE];
+	char control[256];
+	struct iovec vec;
+	struct msghdr msg;
+
+	if (netPath == NULL || netPath->eventSock < 0)
+		return 0;
+
+	for (n = 0; n < 64; n++) {
+		vec.iov_base = buf;
+		vec.iov_len = sizeof(buf);
+		memset(&msg, 0, sizeof(msg));
+		msg.msg_iov = &vec;
+		msg.msg_iovlen = 1;
+		msg.msg_control = control;
+		msg.msg_controllen = sizeof(control);
+		if (recvmsg(netPath->eventSock, &msg, MSG_ERRQUEUE | MSG_DONTWAIT) < 0)
+			break;
+	}
+
+	if (n > 0)
+		INFO("Discarded %d late transmit timestamp(s) from the event socket error queue\n", n);
+#endif
+	return n;
+}
 
 
 /**

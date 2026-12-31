@@ -1516,7 +1516,14 @@ handle(RunTimeOpts *rtOpts, PtpClock *ptpClock)
 		ptpClock->counters.messageRecvErrors++;
 		return;
 	    }
-	    if(ptpClock->leapSecondInProgress) {
+	    if (length == 0) {
+		/*
+		 * The event socket is readable but there is no datagram: a late
+		 * transmit timestamp is stranded on the error queue. Drain it,
+		 * or select() keeps reporting the socket readable forever.
+		 */
+		netDrainErrQueue(&ptpClock->netPath);
+	    } else if(ptpClock->leapSecondInProgress) {
 		DBG("Leap second in progress - will not process event message\n");
 	    } else {
 		processMessage(rtOpts, ptpClock, &timeStamp, length);
